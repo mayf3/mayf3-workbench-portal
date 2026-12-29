@@ -1,9 +1,9 @@
 """Read-only loopback view. Serve exactly three assets, never the workspace."""
 
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
-from .catalog import dump, read
+from .catalog import dump, filter_boards, read
 from .workspace import ROOT, snapshot
 
 ASSETS = {
@@ -37,6 +37,12 @@ def make_server(root, port):
                     data = snapshot(root)
                     if path == "/api/registry":
                         data.pop("coverage")
+                        data["workbenches"] = filter_boards(
+                            data["workbenches"],
+                            parse_qs(urlsplit(self.path).query),
+                            contains=(("name", "name"),),
+                            exact=(("id", "id"), ("kind", "kind")),
+                        )
                     blob = dump(data)
                     kind = "application/json"
                 else:

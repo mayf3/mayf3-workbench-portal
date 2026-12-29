@@ -2,6 +2,7 @@
 
 import json
 import os
+import shutil
 from pathlib import Path
 import tempfile
 import unittest
@@ -56,6 +57,13 @@ class AdapterTests(Staging):
             self.assertNotIn(str(self.root), str(error.exception))
             run.assert_not_called()
 
+    def test_unknown_layout_is_rejected_before_node(self):
+        with patch.object(hybrid, "_run") as run:
+            with self.assertRaisesRegex(ValueError, "layout"):
+                hybrid.provision(self.root, self.spec, self.output, layout="unknown")
+            run.assert_not_called()
+        self.assertEqual(list(self.output.iterdir()), [])
+
     def test_missing_runtime_has_installation_hint(self):
         with patch.object(hybrid.shutil, "which", return_value=None):
             with self.assertRaisesRegex(ValueError, "Install Node.js"):
@@ -96,3 +104,68 @@ class UpstreamTests(Staging):
         with self.assertRaisesRegex(ValueError, "INLINE_BODY_FORBIDDEN"):
             hybrid.generate(Path(CHECKOUT), self.spec, self.output)
         self.assertEqual(list(self.output.iterdir()), [])
+
+    def test_preview_and_project_layout_agree_with_custom_runtime(self):
+        node = Path(shutil.which("node"))
+        with patch.object(hybrid.shutil, "which", return_value=None):
+            plan = hybrid.provision(Path(CHECKOUT), self.spec, node=node)
+            self.assertEqual(list(self.output.iterdir()), [])
+            actual = hybrid.provision(
+                Path(CHECKOUT),
+                self.spec,
+                self.output,
+                node=node,
+                layout="projects",
+                policy=lambda doc: doc["workbenchId"] == plan["workbenchId"],
+            )
+        self.assertEqual(plan, actual)
+        manifest_file = self.output / plan["directory"] / "workbench.manifest.json"
+        self.assertEqual(json.loads(manifest_file.read_bytes()), plan)
+        self.assertEqual(
+            json.loads((self.output / "workbench.spec.json").read_bytes()), self.spec
+        )
+        self.assertEqual(
+            {p.name for p in self.output.iterdir()}, {"projects", "workbench.spec.json"}
+        )
+
+    def test_consumer_lock_must_match_in_addition_to_public_pin(self):
+        lock = dict(hybrid._MODULES, **{"provisioner.mjs": "0" * 64})
+        with patch.object(hybrid, "_run") as run:
+            for dest in (None, self.output):
+                with (
+                    self.subTest(output=dest),
+                    self.assertRaisesRegex(ValueError, "provisioner.mjs"),
+                ):
+                    hybrid.provision(
+                        Path(CHECKOUT), self.spec, dest, module_hashes=lock
+                    )
+            run.assert_not_called()
+        self.assertEqual(list(self.output.iterdir()), [])
+
+    def test_policy_applies_to_preview_and_generation(self):
+        for dest in (None, self.output):
+            with (
+                self.subTest(output=dest),
+                self.assertRaisesRegex(ValueError, "policy"),
+            ):
+                hybrid.provision(
+                    Path(CHECKOUT), self.spec, dest, policy=lambda doc: False
+                )
+            self.assertEqual(list(self.output.iterdir()), [])
+
+    def test_inconsistent_cli_digest_or_identifier_leaves_output_empty(self):
+        invoke = hybrid._run
+        for field, replacement in (
+            ("manifestSha256", "0" * 64),
+            ("workbenchId", "other"),
+        ):
+
+            def altered(*args, **kwargs):
+                report = invoke(*args, **kwargs)
+                report[field] = replacement
+                return report
+
+            with self.subTest(field=field), patch.object(hybrid, "_run", altered):
+                with self.assertRaisesRegex(ValueError, "did not match"):
+                    hybrid.generate(Path(CHECKOUT), self.spec, self.output)
+            self.assertEqual(list(self.output.iterdir()), [])

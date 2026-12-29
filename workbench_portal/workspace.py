@@ -12,6 +12,9 @@ from tempfile import TemporaryDirectory, NamedTemporaryFile
 from .catalog import (
     LIMIT,
     coverage,
+    broken_handoffs,
+    match_reasons,
+    register_board,
     digest,
     dump,
     identity,
@@ -21,7 +24,6 @@ from .catalog import (
     rank,
     read,
     require,
-    responsibilities,
     text,
     validate,
     validate_board,
@@ -144,25 +146,12 @@ def plan(root, req):
     rows = doc["workbenches"]
     incoming = req["board"]
     ident = incoming["id"]
-    keys = set(responsibilities(incoming))
     existing = {r["id"] for r in rows}
     action = "adopt" if ident in found and ident not in existing else "create"
     blockers = [x for x in cov["issues"] if x["code"] != "gap"]
-    matches = set()
-    for b in rows:
-        if (
-            b["id"] == ident
-            or identity(b) & identity(incoming)
-            or keys.intersection(responsibilities(b))
-            or (
-                norm(b["deliverable"])
-                and norm(b["deliverable"]) == norm(incoming["deliverable"])
-            )
-        ):
-            matches.add(b["id"])
-    for h in incoming["handoffs"]:
-        if h["to"] not in existing:
-            blockers.append(dict(code="missing_receiver", detail=h["to"]))
+    matches = set(match_reasons(rows, incoming))
+    for h in broken_handoffs(incoming, existing):
+        blockers.append(dict(code="missing_receiver", detail=h["to"]))
     for c in cov["candidates"]:
         # Multiple existing projects can be adopted one at a time. New
         # projects must wait until all candidates have been reviewed.
@@ -290,10 +279,7 @@ def register(root, req, action, review, why, checkout=None):
                 )
                 stage.rename(target)
             # A crash after rename leaves an explicit, recoverable adopt candidate.
-            doc["workbenches"].append(board)
-            doc["required"] += [
-                k for k in responsibilities(board) if k not in doc["required"]
-            ]
+            register_board(doc["workbenches"], doc["required"], board)
             cov = coverage(doc, inventory(root))
             require(
                 not any(i["code"] != "gap" for i in cov["issues"]),
