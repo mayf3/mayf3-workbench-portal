@@ -1,0 +1,25 @@
+{
+  "board": {
+    "id": "proof",
+    "name": "校样室 · Proof",
+    "primaryKey": "print.proof",
+    "alsoOwns": [],
+    "aliases": [
+      "校样",
+      "校对",
+      "印前",
+      "preflight"
+    ],
+    "role": "在印刷前核对纸张尺寸、出血和字体。",
+    "deliverable": "逐页校样记录",
+    "boundary": "不改稿、不下单。",
+    "acceptance": "每页标明版本和待修订项。",
+    "entry": null,
+    "handoffs": [
+      {
+        "to": "draft",
+        "artifact": "proof-notes"
+      }
+    ]
+  }
+}

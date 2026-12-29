@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>工作台门户 · Workbench Portal</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a href="#content" class="skip" data-copy="jump">跳到内容</a>
+  <header>
+    <div class="wrap head">
+      <a class="brand" href="#catalog" lang="en">
+        <svg viewBox="0 0 36 36" width="33" height="33" aria-hidden="true">
+          <path fill="#08705c" d="M1 10 18 1l17 9-17 9zM1 15l14 7.5V35L1 27.5z"/>
+          <path fill="#4bbc91" d="M35 15 21 22.5V35l14-7.5z"/>
+        </svg>
+        Workbench Portal
+      </a>
+      <div class="controls">
+        <time id="checked"></time>
+        <button id="refresh" type="button">
+          <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M21 4v6h-6M3 20v-6h6M4 9a8.5 8.5 0 0 1 14-3l3 4M20 15a8.5 8.5 0 0 1-14 3l-3-4"/></svg>
+          <span data-copy="refresh">刷新</span>
+        </button>
+        <button id="language" type="button" lang="en">EN</button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap" id="content">
+    <section class="hero">
+      <div>
+        <div class="eyebrow" data-copy="portal">工作台门户</div>
+        <h1 id="name">…</h1>
+        <div id="summary" class="summary"></div>
+      </div>
+      <svg class="diagram" viewBox="0 0 356 126" aria-hidden="true" fill="none" stroke-linejoin="round">
+        <defs>
+          <pattern id="dots" width="20" height="12" patternUnits="userSpaceOnUse">
+            <circle cx="5" cy="2" r="1" fill="#b1c7c1"/>
+            <circle cx="15" cy="8" r="1" fill="#b1c7c1"/>
+          </pattern>
+          <g id="unit" stroke="#126959" stroke-width="1.2">
+            <path fill="#8fcfba" d="M0 0v7l34 19V19Z"/>
+            <path fill="#378e75" d="M34 19v7L68 7V0Z"/>
+            <path fill="currentColor" d="m0 0 34-19L68 0 34 19Z"/>
+          </g>
+        </defs>
+        <path fill="url(#dots)" d="M0 48 85 0h172l99 56v33l-65 37H129L0 56Z"/>
+        <path stroke="#549681" stroke-width="1.5" d="m54 74 77-44 105 61 81-47M54 74l76 43 85-49 31 17"/>
+        <path fill="#f4ae51" stroke="#9d6927" d="m89 54 7-4 7 4-7 4zM273 70l7-4 7 4-7 4z"/>
+        <use href="#unit" x="18" y="70" color="#fff"/>
+        <use href="#unit" x="96" y="25" color="#d1f3e6"/>
+        <use href="#unit" x="197" y="85" color="#fff"/>
+        <use href="#unit" x="197" y="70" color="#d1f3e6"/>
+        <use href="#unit" x="197" y="55" color="#57c6a0"/>
+        <use href="#unit" x="281" y="35" color="#fff"/>
+        <path stroke="#146c59" stroke-width="2" stroke-linecap="round" d="m44 70 6 3 11-6m59-44 9 5 10-6m170 11 9 5 8-5"/>
+        <path fill="#fff" d="m219 55 12-7 12 7-12 7z"/>
+      </svg>
+    </section>
+    <noscript>请启用 JavaScript 查看目录。 Enable JavaScript to view this catalog.</noscript>
+    <div id="error" role="alert" hidden></div>
+    <div id="workspace" hidden>
+      <div class="toolbar">
+        <nav id="views"></nav>
+        <label class="search">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+          <input type="search" id="query" autocomplete="off">
+          <kbd>/</kbd>
+        </label>
+      </div>
+      <p id="results" role="status" class="quiet"></p>
+      <div id="list"></div>
+    </div>
+    <footer class="quiet" data-copy="scope">只读目录 · 登记与职责归属不代表服务在线或业务已验收。</footer>
+  </main>
+  <dialog id="detail" aria-labelledby="detail-title">
+    <div class="dialog-head">
+      <span class="eyebrow" data-copy="detail">工作台详情</span>
+      <button type="button" id="close" autofocus>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg>
+      </button>
+    </div>
+    <div id="body"></div>
+  </dialog>
+</body>
+</html>

@@ -1,0 +1,44 @@
+name: Check portal
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.13"]
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: mayf3/mayf3-hybrid-workbench
+          ref: f7eef57380ec4bf549fca6a07be3abc7ba15657c
+          path: upstream-hybrid
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Run tests with the real Hybrid provisioner
+        env:
+          HYBRID_CHECKOUT: ${{ github.workspace }}/upstream-hybrid
+        run: |
+          python -B -m unittest discover -s tests -v
+          node --check web/app.js
+      - name: Rehearse the demo
+        run: |
+          python portal.py init --demo
+          python portal.py find "editor"
+          python portal.py audit
+          python portal.py verify examples/receipt.json

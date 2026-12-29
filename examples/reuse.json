@@ -1,0 +1,17 @@
+{
+  "board": {
+    "id": "story-room",
+    "name": "文稿编辑",
+    "primaryKey": "story.write",
+    "alsoOwns": [],
+    "aliases": [
+      "撰稿"
+    ],
+    "role": "把选题写成正文，审阅后锁定稿件版本。",
+    "deliverable": "审定稿",
+    "boundary": "不负责对外发布。",
+    "acceptance": "接收方能按版本核对标题、正文与文件摘要。",
+    "entry": null,
+    "handoffs": []
+  }
+}

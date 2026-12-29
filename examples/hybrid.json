@@ -1,0 +1,34 @@
+{
+  "board": {
+    "id": "illustrate",
+    "name": "Illustration",
+    "primaryKey": "illustration.draw",
+    "alsoOwns": [],
+    "aliases": ["插画"],
+    "role": "准备配图",
+    "deliverable": "配图文件",
+    "boundary": "仅制作",
+    "acceptance": "复核尺寸与版本",
+    "entry": null,
+    "handoffs": []
+  },
+  "spec": {
+    "domainId": "example-illustration",
+    "domainOwnerAgentId": "example-illustrator",
+    "businessKey": "illustrate",
+    "title": "Illustration",
+    "slots": [
+      {"type": "view", "key": "drawing-board", "title": "配图画板"}
+    ],
+    "artifactExchange": {
+      "mode": "reference-only",
+      "maxControlPlaneBytes": 4096,
+      "inlineBodyAllowed": false
+    },
+    "provenance": {
+      "sourceRepo": "mayf3/mayf3-hybrid-workbench",
+      "sourceCommit": "f7eef57380ec4bf549fca6a07be3abc7ba15657c",
+      "declaredAt": "2026-01-01T00:00:00Z"
+    }
+  }
+}

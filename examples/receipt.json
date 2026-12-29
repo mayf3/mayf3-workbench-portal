@@ -1,0 +1,38 @@
+{
+  "schemaVersion": "handoff-receipt-v1",
+  "from": "draft",
+  "to": "publish-demo",
+  "artifact": "approved-copy",
+  "file": "sample.txt",
+  "request": "sample-request",
+  "revision": 1,
+  "sha256": "21b721111b2741cdfe94be0a7c7f9038c91711cb86884b337921325b26a92353",
+  "events": [
+    {
+      "id": "decision-1",
+      "kind": "approved",
+      "by": "owner",
+      "request": "sample-request",
+      "revision": 1,
+      "sha256": "21b721111b2741cdfe94be0a7c7f9038c91711cb86884b337921325b26a92353"
+    },
+    {
+      "id": "pickup-1",
+      "after": "decision-1",
+      "kind": "picked_up",
+      "by": "publish-demo",
+      "request": "sample-request",
+      "revision": 1,
+      "sha256": "21b721111b2741cdfe94be0a7c7f9038c91711cb86884b337921325b26a92353"
+    },
+    {
+      "id": "readback-1",
+      "after": "pickup-1",
+      "kind": "read_back",
+      "by": "draft",
+      "request": "sample-request",
+      "revision": 1,
+      "sha256": "21b721111b2741cdfe94be0a7c7f9038c91711cb86884b337921325b26a92353"
+    }
+  ]
+}

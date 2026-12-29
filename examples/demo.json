@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "name": "林间通信 · Field Notes",
+  "required": [
+    "reader.listen",
+    "story.write",
+    "story.edit",
+    "issue.publish",
+    "issue.review"
+  ],
+  "workbenches": [
+    {
+      "id": "signal",
+      "name": "读者来信 · Signals",
+      "primaryKey": "reader.listen",
+      "alsoOwns": [],
+      "aliases": [
+        "inbox",
+        "线索",
+        "feedback",
+        "收件箱"
+      ],
+      "role": "合并同一问题的多个出处，保留引用许可。",
+      "deliverable": "去重后的选题卡",
+      "boundary": "不把推测当成读者原话。",
+      "acceptance": "每张选题卡有可核对的出处和允许使用的范围。",
+      "entry": null,
+      "kind": "demo",
+      "handoffs": [
+        {
+          "to": "draft",
+          "artifact": "topic-card"
+        }
+      ]
+    },
+    {
+      "id": "draft",
+      "name": "写作间 · Studio",
+      "primaryKey": "story.write",
+      "alsoOwns": [
+        "story.edit"
+      ],
+      "aliases": [
+        "writing",
+        "editor",
+        "审稿",
+        "文章",
+        "编辑"
+      ],
+      "role": "把选题写成正文，审阅后锁定稿件版本。",
+      "deliverable": "审定稿",
+      "boundary": "不负责对外发布。",
+      "acceptance": "接收方能按版本核对标题、正文与文件摘要。",
+      "entry": null,
+      "kind": "demo",
+      "handoffs": [
+        {
+          "to": "publish-demo",
+          "artifact": "approved-copy"
+        }
+      ]
+    },
+    {
+      "id": "publish-demo",
+      "name": "发行台 · Release",
+      "primaryKey": "issue.publish",
+      "alsoOwns": [],
+      "aliases": [
+        "dispatch",
+        "distribution",
+        "分发",
+        "发布"
+      ],
+      "role": "按批准的范围核对待发文件，记录发布结果。",
+      "deliverable": "发行回执",
+      "boundary": "示例不连接平台，不会发送内容。",
+      "acceptance": "能区分准备完成、平台接收和实际可见。",
+      "entry": null,
+      "kind": "demo",
+      "handoffs": [
+        {
+          "to": "review",
+          "artifact": "issue-receipt"
+        }
+      ]
+    },
+    {
+      "id": "review",
+      "name": "回顾室 · Review",
+      "primaryKey": "issue.review",
+      "alsoOwns": [],
+      "aliases": [
+        "insights",
+        "retrospective",
+        "数据",
+        "反馈分析",
+        "复盘"
+      ],
+      "role": "按照发行日期核对首周反馈，为下一期提出一项改动。",
+      "deliverable": "七日复盘单",
+      "boundary": "缺少观察数据时保持待核实。",
+      "acceptance": "下一期编辑能确认建议的去向与验证方法。",
+      "entry": null,
+      "kind": "demo",
+      "handoffs": [
+        {
+          "to": "draft",
+          "artifact": "editorial-note"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+/workspace/
+__pycache__/
+*.py[cod]
+.venv/
+.DS_Store
+*.sqlite*
+*.log
+.coverage
+.ruff_cache/
+.pytest_cache/
+.env
+.env.*
+/dist/

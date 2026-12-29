@@ -1,0 +1,4 @@
+interface:
+  display_name: "Workbench Portal"
+  short_description: "Find, compare, register and verify local workbenches"
+  default_prompt: "Use $workbench-portal to find the right workbench and check its handoff requirements."
