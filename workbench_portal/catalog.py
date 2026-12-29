@@ -89,11 +89,14 @@ def names(values):
 
 
 def responsibilities(b):
-    return [b["primaryKey"], *b["alsoOwns"]]
+    return [b["primaryKey"], *b.get("alsoOwns", [])]
 
 
-def identity(b):
-    return {norm(t) for t in [b["id"], b["name"], *b["aliases"]] if norm(t)}
+def identity(b, normalize=None):
+    fold = normalize or norm
+    return {
+        key for t in [b["id"], b["name"], *b.get("aliases", [])] if (key := fold(t))
+    }
 
 
 def validate_board(b, registered=False):
@@ -182,47 +185,167 @@ def validate(doc):
     return doc
 
 
-def norm(s):
-    s = unicodedata.normalize("NFKC", s).casefold()
-    s = re.sub(r"工作台|控制台|workbench|dashboard|(?:v|版本)\s*\d+$", "", s)
+def norm(s, *, ignore=()):
+    """Normalize a search label. A caller may specify extra generic words."""
+    s = unicodedata.normalize("NFKC", s or "").casefold()
+    words = ("工作台", "控制台", "workbench", "dashboard", *ignore)
+    pattern = "|".join(map(re.escape, words)) + r"|(?:v|版本)\s*\d+$"
+    s = re.sub(pattern, "", s)
     return "".join(c for c in s if c.isalnum())
 
 
-def rank(boards, query):
-    """Bigrams tolerate short Chinese phrases and partial English words."""
-    q = norm(query)
-    require(q, "Enter an object or action to find")
+def bigrams(s):
+    return {s[i : i + 2] for i in range(len(s) - 1)} or {s}
 
-    def terms(s):
-        return {s[i : i + 2] for i in range(len(s) - 1)} or {s}
 
-    def score(s):
-        v = norm(s)
-        if not v:
-            return 0
-        if v == q:
-            return 1
-        if q in v:
-            return 0.9
-        # A full sentence can contain a short alias such as 编辑. Do not
-        # promote one-character terms or tiny English substrings.
-        if v in q and len(v) >= (4 if v.isascii() else 2):
-            return 0.85
-        a, b = terms(q), terms(v)
+def ranked(boards, queries, *, normalize=norm, extras=None, substring=True):
+    """Rank projected records. Return all scores so the caller owns cutoffs."""
+    queries = [(s, bigrams(s)) for q in queries if (s := normalize(q))]
+
+    def similarity(q, a, v, b):
+        if substring:
+            if not v:
+                return 0
+            if q == v:
+                return 1
+            if q in v:
+                return 0.9
+            if v in q and len(v) >= (4 if v.isascii() else 2):
+                return 0.85
         return 2 * len(a & b) / (len(a) + len(b))
 
-    hits = []
-    for board in boards:
+    def score(board):
         fields = [board[k] for k in ("id", "name", "role", "deliverable")]
-        fields += (
-            board["aliases"]
-            + responsibilities(board)
-            + [h["artifact"] for h in board["handoffs"]]
+        fields.extend(board.get("aliases", []))
+        fields.extend(responsibilities(board))
+        if extras is not None:
+            fields.extend(extras(board))
+        values = [normalize(s) for s in fields]
+        return max(
+            (similarity(q, a, v, bigrams(v)) for v in values for q, a in queries),
+            default=0,
         )
-        best = max(score(s) for s in fields)
-        if best >= 0.24:
-            hits.append((best, board))
-    return [board for _, board in sorted(hits, key=lambda hit: (-hit[0], hit[1]["id"]))]
+
+    return sorted(
+        ((score(b), b) for b in boards), key=lambda item: (-item[0], item[1]["id"])
+    )
+
+
+def rank(boards, query):
+    require(norm(query), "Enter an object or action to find")
+    hits = ranked(
+        boards, [query], extras=lambda b: [h["artifact"] for h in b["handoffs"]]
+    )
+    return [board for score, board in hits if score >= 0.24]
+
+
+def same_label(value, labels, normalize=norm):
+    key = normalize(value)
+    return bool(key) and any(key == normalize(label) for label in labels)
+
+
+def match_reasons(
+    boards, request, *, normalize=norm, separate_names=False, extra_labels=None
+):
+    """Explain exact matches. Optional namespaced IDs stay distinct from titles."""
+    reasons = defaultdict(list)
+    keys = set(responsibilities(request))
+    ident = request["id"]
+    for b in boards:
+        bid = b["id"]
+        aliases = b.get("aliases", [])
+        if keys.intersection(responsibilities(b)):
+            reasons[bid].append("responsibility")
+        if separate_names:
+            ids = [bid, *aliases]
+            if ident in ids or same_label(ident, ids, normalize):
+                reasons[bid].append("id")
+            if same_label(request["name"], [b["name"], *aliases], normalize):
+                reasons[bid].append("title")
+        elif ident == bid or identity(request, normalize) & identity(b, normalize):
+            reasons[bid].append("identity")
+        if extra_labels is not None:
+            for label, values in extra_labels(b).items():
+                if any(
+                    same_label(v, values, normalize) for v in (request["name"], ident)
+                ):
+                    reasons[bid].append(label)
+        if same_label(request["deliverable"], [b["deliverable"]], normalize):
+            reasons[bid].append("deliverable")
+    return reasons
+
+
+def owner_index(boards):
+    """Preserve declaration order and repeated claims for conflict reporting."""
+    owners = defaultdict(list)
+    for board in boards:
+        for key in responsibilities(board):
+            owners[key].append(board["id"])
+    return owners
+
+
+def ownership_matrix(
+    required, owners, *, include_unlisted=True, ordered=False, empty="gap"
+):
+    """Count owners in a declared scope, optionally including out-of-scope claims."""
+    keys = list(required)
+    if include_unlisted:
+        keys = dict.fromkeys([*keys, *owners])
+    result = []
+    for key in keys:
+        ids = list(owners.get(key, []))
+        if not ordered:
+            ids.sort()
+        state = empty if not ids else ("unique" if len(ids) == 1 else "overlap")
+        result.append(dict(key=key, ids=ids, state=state))
+    return result
+
+
+def broken_handoffs(board, ids):
+    return [
+        link
+        for link in board["handoffs"]
+        if link["to"] not in ids or not link.get("artifact")
+    ]
+
+
+def register_board(boards, required, board):
+    """Apply a reviewed addition to a draft catalog. The caller owns I/O and locking."""
+    require(all(b["id"] != board["id"] for b in boards), "Duplicate board ID")
+    keys = responsibilities(board)
+    require(len(keys) == len(set(keys)), "Duplicate responsibility")
+    require(
+        not set(keys).intersection(owner_index(boards)), "Responsibility already owned"
+    )
+    require(not broken_handoffs(board, {b["id"] for b in boards}), "Invalid handoff")
+    boards.append(board)
+    for key in keys:
+        if key not in required:
+            required.append(key)
+
+
+def filter_boards(boards, params, *, contains=(), exact=(), groups=()):
+    """Apply opt-in read filters without changing records or their order."""
+    rows = list(boards)
+    for mode, fields in (("contains", contains), ("exact", exact), ("groups", groups)):
+        for key, field in fields:
+            value = (params.get(key) or [""])[0].strip().lower()
+            if not value:
+                continue
+            if mode == "groups":
+                rows = [
+                    b
+                    for b in rows
+                    if any(
+                        item == "*" or value in item.lower()
+                        for item in b.get(field) or []
+                    )
+                ]
+            elif mode == "exact":
+                rows = [b for b in rows if (b.get(field) or "").lower() == value]
+            else:
+                rows = [b for b in rows if value in (b.get(field) or "").lower()]
+    return rows
 
 
 def inventory(root):
@@ -268,7 +391,7 @@ def inventory(root):
 def coverage(doc, found):
     rows = doc["workbenches"]
     ids = Counter(b["id"] for b in rows)
-    owners = defaultdict(list)
+    owners = owner_index(rows)
     labels = defaultdict(set)
     domains = defaultdict(list)
     issues = []
@@ -287,13 +410,10 @@ def coverage(doc, found):
             issue("duplicate_domain", k, bs)
     for b in rows:
         bid = b["id"]
-        for key in responsibilities(b):
-            owners[key].append(bid)
         for word in identity(b):
             labels[word].add(bid)
-        for h in b["handoffs"]:
-            if h["to"] not in ids:
-                issue("missing_receiver", h["to"], [bid])
+        for h in broken_handoffs(b, ids):
+            issue("missing_receiver", h["to"], [bid])
         if b["kind"] != "demo" and bid not in found:
             issue("missing_manifest", bid, [bid])
         if bid in found:
@@ -303,11 +423,9 @@ def coverage(doc, found):
     for word, bs in labels.items():
         if len(bs) > 1:
             issue("ambiguous_alias", word, bs)
-    matrix = []
-    for key in dict.fromkeys(doc["required"] + list(owners)):
-        bs = sorted(owners[key])
-        state = "gap" if not bs else ("unique" if len(bs) == 1 else "overlap")
-        matrix.append(dict(key=key, ids=bs, state=state))
+    matrix = ownership_matrix(doc["required"], owners)
+    for row in matrix:
+        key, bs, state = row["key"], row["ids"], row["state"]
         if state != "unique":
             issue(state, key, bs)
         if key not in doc["required"]:

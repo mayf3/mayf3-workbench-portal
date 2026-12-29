@@ -52,6 +52,91 @@ class PortalTests(TestCase):
         self.assertEqual(result.returncode, status, result.stderr or result.stdout)
         return json.loads(result.stderr if status == 2 else result.stdout)
 
+    def test_shared_matching_preserves_namespaces_and_explains_reuse(self):
+        from workbench_portal import catalog as core
+
+        def fold(value):
+            return core.norm(value, ignore=("工作室",))
+
+        board = dict(
+            id="ink",
+            primaryKey="art.print",
+            alsoOwns=["art.review"],
+            name="版画工作室",
+            deliverable="签样",
+            aliases=["print"],
+            role="制作",
+        )
+        incoming = dict(
+            id="print", name="版画工作台", primaryKey="art.review", deliverable="签样"
+        )
+        reasons = core.match_reasons(
+            [board],
+            incoming,
+            normalize=fold,
+            separate_names=True,
+            extra_labels=lambda row: {"index": ["print"]},
+        )
+        self.assertEqual(
+            reasons["ink"], ["responsibility", "id", "title", "index", "deliverable"]
+        )
+        hits = core.ranked(
+            [board], ["版画工作台", "ink"], normalize=fold, substring=False
+        )
+        self.assertEqual(hits, [(1, board)])
+        other = dict(id="sheet", name="ink", primaryKey="paper.cut", deliverable="纸张")
+        self.assertEqual(core.match_reasons([board], other, separate_names=True), {})
+        self.assertIn("ink", core.match_reasons([board], other))
+
+    def test_shared_claims_keep_order_gaps_and_duplicate_declarations(self):
+        from workbench_portal import catalog as core
+
+        rows = [
+            dict(id="z", primaryKey="book.edit", alsoOwns=["book.cover"]),
+            dict(id="a", primaryKey="book.edit", alsoOwns=["book.edit"]),
+        ]
+        owners = core.owner_index(rows)
+        result = core.ownership_matrix(
+            ["book.edit", "issue.send"],
+            owners,
+            include_unlisted=False,
+            ordered=True,
+            empty="vacant",
+        )
+        self.assertEqual(
+            result,
+            [
+                dict(key="book.edit", ids=["z", "a", "a"], state="overlap"),
+                dict(key="issue.send", ids=[], state="vacant"),
+            ],
+        )
+        self.assertEqual(core.ownership_matrix([], owners)[0]["ids"], ["a", "a", "z"])
+        self.assertEqual(owners["book.cover"], ["z"])
+
+    def test_shared_registration_rejects_conflicts_without_partial_edits(self):
+        from workbench_portal import catalog as core
+
+        boards, required = [], ["page.review"]
+        first = dict(id="proof", primaryKey="page.review", handoffs=[])
+        core.register_board(boards, required, first)
+        for row in (
+            first,
+            dict(first, id="again"),
+            dict(
+                id="more",
+                primaryKey="page.new",
+                handoffs=[dict(to="lost", artifact="pdf")],
+            ),
+        ):
+            with self.assertRaises(ValueError):
+                core.register_board(boards, required, row)
+            self.assertEqual((boards, required), ([first], ["page.review"]))
+        rows = [dict(first, groups=["*"]), dict(id="writer", groups=["writer"])]
+        self.assertEqual(
+            core.filter_boards(rows, {"role": ["proof"]}, groups=[("role", "groups")]),
+            rows[:1],
+        )
+
     def test_empty_init_is_non_destructive(self):
         self.assertEqual(self.cli("init")["total"], 0)
         self.assertEqual(self.cli("audit")["matrix"], [])
@@ -246,6 +331,18 @@ class PortalTests(TestCase):
                 registry = fetch("/api/registry")
                 self.assertNotIn("coverage", registry)
                 self.assertEqual(len(registry["workbenches"]), 4)
+                self.assertEqual(
+                    [
+                        b["id"]
+                        for b in fetch("/api/registry?id=draft&kind=demo")[
+                            "workbenches"
+                        ]
+                    ],
+                    ["draft"],
+                )
+                self.assertEqual(
+                    fetch("/api/registry?id=draft&kind=local")["workbenches"], []
+                )
                 fetch("/catalog.json", expected=404)
                 fetch("/api/registry", method="POST", expected=501)
                 self.assertEqual(
